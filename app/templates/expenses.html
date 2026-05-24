@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block content %}
+<div x-data="{ editing: null }">
+<div class="dashboard-controls">
+  <h1>Expenses</h1>
+</div>
+
+<!-- Summary cards -->
+<div class="card-grid">
+  <div class="card">
+    <div class="card-label">Total Expenses</div>
+    <div class="card-value">${{ "%.2f"|format(summary.total) }}</div>
+    <div class="text-tertiary" style="font-size:0.8rem; margin-top:4px">{{ summary.count }} expense{{ "s" if summary.count != 1 else "" }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Business</div>
+    <div class="card-value">${{ "%.2f"|format(summary.business) }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Personal</div>
+    <div class="card-value">${{ "%.2f"|format(summary.personal) }}</div>
+  </div>
+  {% if summary.unreimbursed > 0 %}
+  <div class="card">
+    <div class="card-label">Unreimbursed</div>
+    <div class="card-value" style="color: var(--sb-status-overdue)">${{ "%.2f"|format(summary.unreimbursed) }}</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add expense form -->
+<div class="card mb-2">
+  <form action="/expenses" method="post" class="form-row">
+    <label class="form-field">
+      <span class="form-label">Date</span>
+      <input type="date" name="incurred_date" required value="{{ today }}">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Amount</span>
+      <input type="number" name="amount" step="0.01" min="0.01" required
+             style="width:100px" placeholder="0.00">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Vendor</span>
+      <input type="text" name="vendor" placeholder="Who was it paid to?">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Category</span>
+      <select name="category">
+        <option value="">—</option>
+        {% for cat in categories %}
+        <option value="{{ cat }}">{{ cat|replace("_", " ")|title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Paid from</span>
+      <select name="payment_source">
+        <option value="BUSINESS">Business</option>
+        <option value="PERSONAL">Personal</option>
+      </select>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Client</span>
+      <select name="client_id">
+        <option value="">—</option>
+        {% for c in clients %}
+        <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="form-field" style="flex-direction:row; align-items:center; gap:6px; align-self:flex-end; padding-bottom:7px">
+      <input type="checkbox" name="billable">
+      <span>Billable</span>
+    </label>
+    <label class="form-field" style="flex:1">
+      <span class="form-label">Notes</span>
+      <input type="text" name="notes" placeholder="Optional notes">
+    </label>
+    <button type="submit" class="btn btn-primary" style="align-self:flex-end">Add</button>
+  </form>
+</div>
+
+<!-- Filters -->
+<form id="expense-filters" action="/expenses" method="get" class="form-row mb-2">
+  <label class="form-field">
+    <span class="form-label">Paid from</span>
+    <select name="payment_source" onchange="this.form.submit()">
+      <option value="all" {{ "selected" if filter_payment_source == "all" else "" }}>All</option>
+      <option value="BUSINESS" {{ "selected" if filter_payment_source == "BUSINESS" else "" }}>Business</option>
+      <option value="PERSONAL" {{ "selected" if filter_payment_source == "PERSONAL" else "" }}>Personal</option>
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">Category</span>
+    <select name="category" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}" {{ "selected" if filter_category == cat else "" }}>
+        {{ cat|replace("_", " ")|title }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">Client</span>
+    <select name="client_id" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for c in clients %}
+      <option value="{{ c.id }}" {{ "selected" if filter_client_id == c.id|string else "" }}>
+        {{ c.name }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">Billable</span>
+    <select name="billable" onchange="this.form.submit()">
+      <option value="all" {{ "selected" if filter_billable == "all" else "" }}>All</option>
+      <option value="yes" {{ "selected" if filter_billable == "yes" else "" }}>Yes</option>
+      <option value="no" {{ "selected" if filter_billable == "no" else "" }}>No</option>
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">From</span>
+    <input type="date" name="start" value="{{ filter_start }}" onchange="this.form.submit()">
+  </label>
+  <label class="form-field">
+    <span class="form-label">To</span>
+    <input type="date" name="end" value="{{ filter_end }}" onchange="this.form.submit()">
+  </label>
+  {% if filter_start or filter_end or filter_category or filter_client_id or filter_payment_source != "all" or filter_billable != "all" %}
+  <a href="/expenses" class="text-secondary"
+     style="align-self:flex-end; padding-bottom:8px; font-size:0.85rem">Clear filters</a>
+  {% endif %}
+</form>
+
+<!-- Expenses table -->
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Vendor</th>
+      <th>Category</th>
+      <th class="text-right">Amount</th>
+      <th>Paid from</th>
+      <th>Client</th>
+      <th>Billable</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set ns = namespace(total=0) %}
+    {% for e in expenses %}
+    {% set ns.total = ns.total + e.amount|float %}
+
+    <!-- Read-only row -->
+    <tr x-show="editing !== {{ e.id }}"
+        @dblclick="{% if not e.invoice_id %}editing = {{ e.id }}{% endif %}"
+        class="{% if not e.invoice_id %}editable-row{% endif %}"
+        title="{{ e.notes or '' }}">
+      <td>{{ e.incurred_date|shortdate }}</td>
+      <td>{{ e.vendor or "—" }}</td>
+      <td>{{ (e.category or "—")|replace("_", " ")|title }}</td>
+      <td class="text-right">${{ "%.2f"|format(e.amount|float) }}</td>
+      <td>
+        {% if e.payment_source == "PERSONAL" %}
+          <span class="badge badge-draft">Personal</span>
+        {% else %}
+          Business
+        {% endif %}
+      </td>
+      <td>{{ e.client_name or "—" }}</td>
+      <td>{{ "Yes" if e.billable else "No" }}</td>
+      <td>
+        {% if e.invoice_number %}
+          <a href="#" class="text-secondary">{{ e.invoice_number }}</a>
+        {% elif e.payment_source == "PERSONAL" and e.reimbursed_date %}
+          <span class="badge badge-paid">Reimbursed</span>
+        {% elif e.payment_source == "PERSONAL" %}
+          <span class="text-tertiary">Unreimbursed</span>
+        {% else %}
+          <span class="text-tertiary">—</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if not e.invoice_id %}
+          <button class="btn-icon" title="Edit" @click="editing = {{ e.id }}">✎</button>
+          {% if e.payment_source == "PERSONAL" and not e.reimbursed_date %}
+          <form action="/expenses/{{ e.id }}/reimburse" method="post" style="display:inline">
+            <button type="submit" class="btn-icon" title="Mark reimbursed">$</button>
+          </form>
+          {% endif %}
+          <form action="/expenses/{{ e.id }}/delete" method="post" style="display:inline"
+                onsubmit="return confirm('Delete this expense?')">
+            <button type="submit" class="btn-icon" title="Delete">✕</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+
+    <!-- Edit row (inline form) -->
+    {% if not e.invoice_id %}
+    <tr x-show="editing === {{ e.id }}" x-cloak>
+      <form action="/expenses/{{ e.id }}" method="post">
+      <td>
+        <input type="date" name="incurred_date" value="{{ e.incurred_date }}" required
+               style="width:130px">
+      </td>
+      <td>
+        <input type="text" name="vendor" value="{{ e.vendor or '' }}" style="width:100%">
+      </td>
+      <td>
+        <select name="category">
+          <option value="">—</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}" {{ "selected" if e.category == cat else "" }}>
+            {{ cat|replace("_", " ")|title }}
+          </option>
+          {% endfor %}
+        </select>
+      </td>
+      <td>
+        <input type="number" name="amount" value="{{ e.amount }}" step="0.01"
+               min="0.01" required style="width:90px">
+      </td>
+      <td>
+        <select name="payment_source">
+          <option value="BUSINESS" {{ "selected" if e.payment_source == "BUSINESS" else "" }}>Business</option>
+          <option value="PERSONAL" {{ "selected" if e.payment_source == "PERSONAL" else "" }}>Personal</option>
+        </select>
+      </td>
+      <td>
+        <select name="client_id">
+          <option value="">—</option>
+          {% for c in clients %}
+          <option value="{{ c.id }}" {{ "selected" if c.id == e.client_id else "" }}>
+            {{ c.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </td>
+      <td>
+        <input type="checkbox" name="billable" {{ "checked" if e.billable else "" }}>
+      </td>
+      <td>
+        <input type="text" name="notes" value="{{ e.notes or '' }}" placeholder="Notes"
+               style="width:100%">
+      </td>
+      <td>
+        <button type="submit" class="btn-icon" title="Save">✓</button>
+        <button type="button" class="btn-icon" title="Cancel" @click="editing = null">✕</button>
+      </td>
+      </form>
+    </tr>
+    {% endif %}
+
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="3"><strong>Total</strong></td>
+      <td class="text-right"><strong>${{ "%.2f"|format(ns.total) }}</strong></td>
+      <td colspan="5"></td>
+    </tr>
+  </tfoot>
+</table>
+
+<div class="mt-1">
+  <a href="/expenses/export.csv?{{ export_qs }}" class="btn btn-secondary" style="font-size:var(--sb-size-small)">Export CSV</a>
+</div>
+</div>
+{% endblock %}

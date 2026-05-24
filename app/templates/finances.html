@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block content %}
+<div x-data="financesNav()" x-init="init()" @export-csv.window="exportCsv()">
+  <div class="page-header">
+    <h1>Finances</h1>
+  </div>
+
+  <!-- Shared period control — hidden on reconciliation tab -->
+  <div class="finances-period" x-show="tab !== 'reconciliation'" x-cloak>
+    <div class="period-toggle">
+      <template x-for="p in periods" :key="p.id">
+        <button class="toggle-btn"
+                :class="{ active: period === p.id }"
+                @click="setPeriod(p.id)"
+                x-text="p.label"></button>
+      </template>
+    </div>
+    <div class="period-custom" x-show="period === 'custom'" x-transition>
+      <input type="date" x-model="customStart" @change="fetchContent()">
+      <span class="text-secondary">to</span>
+      <input type="date" x-model="customEnd" @change="fetchContent()">
+    </div>
+  </div>
+
+  <nav class="finances-tabs">
+    <template x-for="t in tabs" :key="t.id">
+      <button class="finances-tab"
+              :class="{ active: tab === t.id }"
+              @click="switchTab(t.id)"
+              x-text="t.label"></button>
+    </template>
+  </nav>
+
+  <div id="finances-content" class="finances-panel">
+    <div class="loading-placeholder">Loading...</div>
+  </div>
+</div>
+
+<script>
+function financesNav() {
+  const today = new Date().toISOString().slice(0, 10);
+  const yearStart = today.slice(0, 4) + '-01-01';
+
+  return {
+    tab: 'dashboard',
+    period: 'ytd',
+    customStart: yearStart,
+    customEnd: today,
+    tabs: [
+      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'transactions', label: 'Transactions' },
+      { id: 'income', label: 'Income' },
+      { id: 'reconciliation', label: 'Reconciliation' },
+      { id: 'tax', label: 'Tax Summary' },
+    ],
+    periods: [
+      { id: 'mtd', label: 'MTD' },
+      { id: 'qtd', label: 'QTD' },
+      { id: 'ytd', label: 'YTD' },
+      { id: 'custom', label: 'Custom' },
+    ],
+    init() {
+      const hash = window.location.hash.slice(1);
+      if (hash && this.tabs.some(t => t.id === hash)) {
+        this.tab = hash;
+      }
+      this.fetchContent();
+
+      window.addEventListener('hashchange', () => {
+        const h = window.location.hash.slice(1);
+        if (h && h !== this.tab && this.tabs.some(t => t.id === h)) {
+          this.tab = h;
+          this.fetchContent();
+        }
+      });
+    },
+    setPeriod(id) {
+      this.period = id;
+      this.fetchContent();
+    },
+    switchTab(id) {
+      this.tab = id;
+      window.location.hash = id;
+      this.fetchContent();
+    },
+    periodParams() {
+      let params = 'period=' + this.period;
+      if (this.period === 'custom') {
+        params += '&start=' + this.customStart + '&end=' + this.customEnd;
+      }
+      return params;
+    },
+    fetchContent() {
+      const sep = this.tab === 'reconciliation' ? '' : '?' + this.periodParams();
+      htmx.ajax('GET', '/finances/' + this.tab + sep, {
+        target: '#finances-content',
+        swap: 'innerHTML'
+      });
+    },
+    exportCsv() {
+      const params = this.periodParams();
+      const cat = document.querySelector('[name="category"]');
+      const catParam = cat && cat.value ? '&category=' + cat.value : '';
+      window.location.href = '/finances/transactions/csv?' + params + catParam;
+    }
+  }
+}
+</script>
+{% endblock %}

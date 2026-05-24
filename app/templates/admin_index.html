@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h1>Settings</h1>
+
+<div class="card-grid mb-2">
+  <a href="/admin/company" class="card" style="text-decoration:none; color:inherit">
+    <div class="card-label">Company Info</div>
+    <div>{{ company_name or "Not configured" }}</div>
+  </a>
+  <a href="/admin/consultant" class="card" style="text-decoration:none; color:inherit">
+    <div class="card-label">Consultant</div>
+    <div>{{ consultant_name or "Not configured" }}</div>
+  </a>
+</div>
+
+{% endblock %}

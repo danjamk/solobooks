@@ -1,0 +1,80 @@
+<!-- Primary target: stat cards -->
+<div class="card-grid">
+  <div class="card">
+    <div class="card-label">Total Hours</div>
+    <div class="card-value">{{ stats.total_hours }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Revenue</div>
+    <div class="card-value">${{ stats.total_revenue }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Avg Weekly Hours</div>
+    <div class="card-value">{{ stats.avg_weekly_hours }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Expenses</div>
+    <div class="card-value">${{ stats.total_expenses }}</div>
+  </div>
+  {% if stats.unreimbursed and stats.unreimbursed != "0" %}
+  <div class="card">
+    <div class="card-label">Unreimbursed</div>
+    <div class="card-value" style="color: var(--sb-status-overdue)">${{ stats.unreimbursed }}</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Out-of-band swap: uninvoiced + invoices below the chart -->
+<div id="dashboard-lower" hx-swap-oob="innerHTML">
+{% if uninvoiced %}
+<h2>Uninvoiced</h2>
+<div class="card-grid mb-2">
+  {% for item in uninvoiced %}
+  <div class="card">
+    <div class="card-label">{{ item.client_name }}</div>
+    <div class="card-value">${{ item.amount|money }}</div>
+    <div class="text-secondary mt-1">{{ item.hours }} hrs</div>
+    <div class="text-tertiary" style="font-size:0.8rem; margin-top:4px">
+      {{ item.first_date|shortdate }} — {{ item.last_date|shortdate }}{% if item.cadence %} ({{ item.cadence }}){% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Recent Invoices</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Invoice</th>
+      <th>Client</th>
+      <th>Date</th>
+      <th class="text-right">Hours</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for inv in recent_invoices %}
+    <tr>
+      <td>{{ inv.invoice_number }}</td>
+      <td>{{ inv.client_name }}</td>
+      <td class="text-secondary">{{ inv.invoice_date }}</td>
+      <td class="text-right">{{ inv.hours }}</td>
+      <td class="text-right">${{ inv.total|money }}</td>
+      <td>
+        {% if inv.status == "PAID" %}
+          <span class="badge badge-paid">Paid</span>
+        {% elif inv.status == "SUBMITTED" %}
+          <span class="badge badge-submitted">Submitted</span>
+        {% elif inv.status == "OVERDUE" %}
+          <span class="badge badge-overdue">Overdue</span>
+        {% else %}
+          <span class="badge badge-draft">Draft</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>

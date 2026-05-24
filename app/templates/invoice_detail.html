@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-controls">
+  <div>
+    <a href="/invoices" class="text-secondary" style="font-size:0.85rem">← All invoices</a>
+    <h1 style="margin-top:4px">{{ invoice.invoice_number }}</h1>
+  </div>
+  <div class="controls-row">
+    {% if invoice.status == "PAID" %}
+      <span class="badge badge-paid">Paid</span>
+      <span class="text-secondary" style="font-size:0.85rem">
+        {{ invoice.payment_received_date or "" }}
+        {% if invoice.payment_reference %} · Ref: {{ invoice.payment_reference }}{% endif %}
+      </span>
+    {% elif invoice.status == "SUBMITTED" %}
+      <span class="badge badge-submitted">Submitted</span>
+    {% elif invoice.status == "VOIDED" %}
+      <span class="badge badge-draft">Voided</span>
+    {% else %}
+      <span class="badge badge-draft">Draft</span>
+    {% endif %}
+    <a href="/invoices/{{ invoice.id }}/pdf" class="btn btn-secondary">Download PDF</a>
+  </div>
+</div>
+
+<!-- Status actions -->
+<div class="mb-2">
+  {% if invoice.status == "DRAFT" %}
+  <form action="/invoices/{{ invoice.id }}/submit" method="post" style="display:inline">
+    <button type="submit" class="btn btn-primary">Mark as Submitted</button>
+  </form>
+  <form action="/invoices/{{ invoice.id }}/void" method="post" style="display:inline; margin-left:8px"
+        onsubmit="return confirm('Void this invoice? Time entries will become unbilled.')">
+    <button type="submit" class="btn btn-danger">Void</button>
+  </form>
+  {% elif invoice.status == "SUBMITTED" %}
+  <form action="/invoices/{{ invoice.id }}/paid" method="post" class="form-row">
+    <label class="form-field">
+      <span class="form-label">Payment Date</span>
+      <input type="date" name="payment_date" required>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Reference</span>
+      <input type="text" name="reference" placeholder="Check #, ACH ref...">
+    </label>
+    <button type="submit" class="btn btn-primary">Mark as Paid</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card-grid mb-2">
+  <div class="card">
+    <div class="card-label">Client</div>
+    <div style="font-weight:500">{{ client.name }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Period</div>
+    <div>{{ invoice.period_start }} — {{ invoice.period_end }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Hours</div>
+    <div class="card-value">{{ total_hours }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total</div>
+    <div class="card-value text-accent">${{ invoice.total|float|money }}</div>
+  </div>
+</div>
+
+<h2>Line Items</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Description</th>
+      <th class="text-right">Hours</th>
+      <th class="text-right">Rate</th>
+      <th class="text-right">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <td>{{ line.line_date }}</td>
+      <td>{{ line.description }}</td>
+      <td class="text-right">{{ "%.2f"|format(line.quantity|float) }}</td>
+      <td class="text-right">${{ "%.2f"|format(line.unit_rate|float) }}</td>
+      <td class="text-right">${{ line.amount|float|money }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if invoice.notes_to_client %}
+<div class="card mt-2">
+  <div class="card-label">Notes</div>
+  <p>{{ invoice.notes_to_client }}</p>
+</div>
+{% endif %}
+
+{% endblock %}

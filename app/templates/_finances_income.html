@@ -1,0 +1,37 @@
+<div>
+  {% if invoice_summary %}
+  <div class="hero-cards mb-2">
+    {% for status, data in invoice_summary.items() %}
+    <div class="hero-card">
+      <div class="hero-label">{{ status|title }}</div>
+      <div class="hero-value">${{ data.total|money }}</div>
+      <div class="text-secondary mt-1">{{ data.cnt }} invoice{{ 's' if data.cnt != 1 else '' }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h3>Revenue by Client</h3>
+  {% if revenue %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th class="text-right">Hours</th>
+        <th class="text-right">Revenue</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in revenue %}
+      <tr>
+        <td>{{ r.client_name }}</td>
+        <td class="text-right">{{ r.hours }}</td>
+        <td class="text-right">${{ r.revenue|money }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="text-secondary">No revenue data for this period.</p>
+  {% endif %}
+</div>

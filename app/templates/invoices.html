@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-controls">
+  <h1>Invoices</h1>
+  <div class="controls-row">
+    <a href="#" class="btn btn-primary"
+       onclick="document.getElementById('new-invoice-form').style.display='block'; return false;">
+      New Invoice
+    </a>
+  </div>
+</div>
+
+<!-- Filters -->
+<form id="invoice-filters" action="/invoices" method="get" class="form-row mb-2">
+  <label class="form-field">
+    <span class="form-label">Client</span>
+    <select name="client_id" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for c in clients %}
+      <option value="{{ c.id }}" {{ "selected" if filter_client_id == c.id|string else "" }}>
+        {{ c.name }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">From</span>
+    <input type="date" name="start" value="{{ filter_start }}" onchange="this.form.submit()">
+  </label>
+  <label class="form-field">
+    <span class="form-label">To</span>
+    <input type="date" name="end" value="{{ filter_end }}" onchange="this.form.submit()">
+  </label>
+  <label style="display:flex; align-items:center; gap:6px; font-size:var(--sb-size-small); color:var(--sb-text-secondary); cursor:pointer; align-self:flex-end; padding-bottom:8px">
+    <input type="checkbox" name="show_voided" value="1" {{ "checked" if show_voided else "" }}
+           onchange="this.form.submit()">
+    Show voided
+  </label>
+  {% if filter_start or filter_end or filter_client_id %}
+  <a href="/invoices{{ '?show_voided=1' if show_voided else '' }}"
+     class="text-secondary" style="align-self:flex-end; padding-bottom:8px; font-size:0.85rem">Clear filters</a>
+  {% endif %}
+</form>
+
+<div id="new-invoice-form" style="display:none" class="card mb-2">
+  <h3>Create Invoice</h3>
+  <form action="/invoices/new" method="get" class="form-row">
+    <label class="form-field">
+      <span class="form-label">Client</span>
+      <select name="client_id" required>
+        {% for c in clients %}
+        <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Period Start</span>
+      <input type="date" name="period_start" required>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Period End</span>
+      <input type="date" name="period_end" required>
+    </label>
+    <button type="submit" class="btn btn-primary">Preview</button>
+  </form>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Invoice</th>
+      <th>Client</th>
+      <th>Date</th>
+      <th class="text-right">Hours</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for inv in invoices %}
+    <tr>
+      <td><a href="/invoices/{{ inv.id }}">{{ inv.invoice_number }}</a></td>
+      <td>{{ inv.client_name }}</td>
+      <td class="text-secondary">{{ inv.invoice_date }}</td>
+      <td class="text-right">{{ "%.2f"|format(inv.hours) }}</td>
+      <td class="text-right">${{ inv.total|money }}</td>
+      <td>
+        {% if inv.status == "PAID" %}
+          <span class="badge badge-paid">Paid</span>
+        {% elif inv.status == "SUBMITTED" %}
+          <span class="badge badge-submitted">Submitted</span>
+        {% elif inv.status == "OVERDUE" %}
+          <span class="badge badge-overdue">Overdue</span>
+        {% elif inv.status == "VOIDED" %}
+          <span class="badge badge-draft">Voided</span>
+        {% else %}
+          <span class="badge badge-draft">Draft</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr style="font-weight:600">
+      <td colspan="3">{{ invoices|length }} invoice{{ "s" if invoices|length != 1 else "" }}</td>
+      <td class="text-right">{{ "%.2f"|format(invoices|sum(attribute='hours')) }}</td>
+      <td class="text-right">${{ invoices|sum(attribute='total')|money }}</td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+
+<div class="mt-1">
+  <a href="/invoices/export.csv?{{ export_qs }}" class="btn btn-secondary" style="font-size:var(--sb-size-small)">Export CSV</a>
+</div>
+{% endblock %}

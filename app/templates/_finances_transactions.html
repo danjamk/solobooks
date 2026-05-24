@@ -1,0 +1,62 @@
+<div>
+  <div class="finances-toolbar">
+    <div class="filter-bar">
+      <label>
+        Category:
+        <select name="category"
+                hx-get="/finances/transactions?period={{ period }}"
+                hx-target="#finances-content" hx-swap="innerHTML"
+                hx-include="[name='category']">
+          <option value="">All</option>
+          <option value="payroll" {% if category == 'payroll' %}selected{% endif %}>Payroll</option>
+          <option value="distribution" {% if category == 'distribution' %}selected{% endif %}>Distribution</option>
+          <option value="software" {% if category == 'software' %}selected{% endif %}>Software</option>
+          <option value="hosting" {% if category == 'hosting' %}selected{% endif %}>Hosting</option>
+          <option value="estimated_tax" {% if category == 'estimated_tax' %}selected{% endif %}>Estimated Tax</option>
+          <option value="health_insurance" {% if category == 'health_insurance' %}selected{% endif %}>Health Insurance</option>
+          <option value="income" {% if category == 'income' %}selected{% endif %}>Income</option>
+          <option value="invoice_payment" {% if category == 'invoice_payment' %}selected{% endif %}>Invoice Payment</option>
+          <option value="dues_subscriptions" {% if category == 'dues_subscriptions' %}selected{% endif %}>Dues &amp; Subscriptions</option>
+          <option value="transfer" {% if category == 'transfer' %}selected{% endif %}>Transfer</option>
+          <option value="meals" {% if category == 'meals' %}selected{% endif %}>Meals</option>
+        </select>
+      </label>
+    </div>
+    <button class="toggle-btn" @click="$dispatch('export-csv')">
+      Export CSV
+    </button>
+  </div>
+
+  <p class="text-secondary mb-2">{{ transactions|length }} transaction{{ 's' if transactions|length != 1 else '' }}</p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Description</th>
+        <th class="text-right">Amount</th>
+        <th class="text-right">Balance</th>
+        <th>Category</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in transactions %}
+      <tr>
+        <td class="text-secondary">{{ t.posted_date }}</td>
+        <td class="desc-truncate">{{ t.description }}</td>
+        <td class="text-right {% if t.amount|float < 0 %}text-negative{% endif %}">${{ t.amount|money }}</td>
+        <td class="text-right text-secondary">{% if t.balance %}${{ t.balance|money }}{% else %}—{% endif %}</td>
+        <td>
+          {% if t.confirmed_category %}
+            <span class="badge badge-paid">{{ t.confirmed_category }}</span>
+          {% elif t.suggested_category %}
+            <span class="badge badge-draft">{{ t.suggested_category }}?</span>
+          {% else %}
+            <span class="text-tertiary">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

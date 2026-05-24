@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block content %}
+<div x-data="{ editing: null }">
+<div class="dashboard-controls">
+  <h1>Time</h1>
+</div>
+
+{% if unbilled_summary and unbilled_summary.clients %}
+<!-- Unbilled summary hero -->
+<div class="unbilled-hero mb-2">
+  {% if unbilled_summary.clients|length > 1 %}
+  <div class="card unbilled-totals">
+    <div class="card-label">All Clients</div>
+    <div class="unbilled-stats">
+      <div>
+        <div class="card-value">{{ "%.1f"|format(unbilled_summary.total_hours) }}</div>
+        <div class="card-label">Hours</div>
+      </div>
+      <div>
+        <div class="card-value">${{ unbilled_summary.total_dollars|money }}</div>
+        <div class="card-label">Unbilled</div>
+      </div>
+      <div>
+        <div class="card-value">{{ unbilled_summary.avg_hours_per_weekday }}</div>
+        <div class="card-label">Avg hrs/weekday</div>
+      </div>
+      <div>
+        <div class="card-value">{{ unbilled_summary.weekday_count }}</div>
+        <div class="card-label">Weekdays</div>
+      </div>
+      <div>
+        <div class="card-value" style="font-size:var(--sb-size-body)">{{ unbilled_summary.first_date }}</div>
+        <div class="card-label">Since</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="unbilled-clients">
+    {% for c in unbilled_summary.clients %}
+    <div class="card unbilled-client-card">
+      <div class="card-label">{{ c.client_name }}</div>
+      <div class="unbilled-stats">
+        <div>
+          <div class="card-value">{{ "%.1f"|format(c.total_hours) }}</div>
+          <div class="card-label">Hours</div>
+        </div>
+        <div>
+          <div class="card-value">${{ c.total_dollars|money }}</div>
+          <div class="card-label">Unbilled</div>
+        </div>
+        <div>
+          <div class="card-value">{{ c.avg_hours_per_weekday }}</div>
+          <div class="card-label">Avg hrs/weekday</div>
+        </div>
+        <div>
+          <div class="card-value">{{ c.weekday_count }}</div>
+          <div class="card-label">Weekdays</div>
+        </div>
+        <div>
+          <div class="card-value" style="font-size:var(--sb-size-body)">{{ c.first_date }}</div>
+          <div class="card-label">Since</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Add entry form -->
+<div class="card mb-2">
+  <form action="/time" method="post" class="form-row">
+    <label class="form-field">
+      <span class="form-label">Date</span>
+      <input type="date" name="entry_date" required
+             value="{{ today }}">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Client</span>
+      <select name="client_id" required>
+        {% for c in clients %}
+        <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Hours</span>
+      <input type="text" inputmode="decimal" name="hours" required
+             style="width:80px" placeholder="0.00">
+    </label>
+    <label class="form-field" style="flex:1">
+      <span class="form-label">Details</span>
+      <input type="text" name="details" placeholder="What did you work on?">
+    </label>
+    <label class="form-field" style="flex-direction:row; align-items:center; gap:6px; align-self:flex-end; padding-bottom:7px">
+      <input type="checkbox" name="billable" checked>
+      <span>Billable</span>
+    </label>
+    <button type="submit" class="btn btn-primary" style="align-self:flex-end">Add</button>
+  </form>
+</div>
+
+<!-- Filters -->
+<form id="time-filters" action="/time" method="get" class="form-row mb-2">
+  <label class="form-field">
+    <span class="form-label">Status</span>
+    <select name="invoiced" onchange="this.form.submit()">
+      <option value="no" {{ "selected" if filter_invoiced == "no" else "" }}>Not invoiced</option>
+      <option value="yes" {{ "selected" if filter_invoiced == "yes" else "" }}>Invoiced</option>
+      <option value="written_off" {{ "selected" if filter_invoiced == "written_off" else "" }}>Written off</option>
+      <option value="all" {{ "selected" if filter_invoiced == "all" else "" }}>All</option>
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">Client</span>
+    <select name="client_id" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for c in clients %}
+      <option value="{{ c.id }}" {{ "selected" if filter_client_id == c.id|string else "" }}>
+        {{ c.name }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="form-field">
+    <span class="form-label">From</span>
+    <input type="date" name="start" value="{{ filter_start }}" onchange="this.form.submit()">
+  </label>
+  <label class="form-field">
+    <span class="form-label">To</span>
+    <input type="date" name="end" value="{{ filter_end }}" onchange="this.form.submit()">
+  </label>
+  {% if filter_start or filter_end %}
+  <a href="/time?invoiced={{ filter_invoiced }}{% if filter_client_id %}&client_id={{ filter_client_id }}{% endif %}"
+     class="text-secondary" style="align-self:flex-end; padding-bottom:8px; font-size:0.85rem">Clear dates</a>
+  {% endif %}
+</form>
+
+<!-- Entries table -->
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Client</th>
+      <th class="text-right">Hours</th>
+      <th>Details</th>
+      <th>Billable</th>
+      <th>Invoice</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set ns = namespace(total=0) %}
+    {% for e in entries %}
+    {% set ns.total = ns.total + e.hours|float %}
+
+    <!-- Read-only row -->
+    <tr x-show="editing !== {{ e.id }}"
+        @dblclick="{% if not e.is_invoiced and not e.is_written_off %}editing = {{ e.id }}{% endif %}"
+        class="{% if not e.is_invoiced and not e.is_written_off %}editable-row{% endif %}">
+      <td>{{ e.entry_date|shortdate }}</td>
+      <td>{{ e.client_name }}</td>
+      <td class="text-right">{{ "%.2f"|format(e.hours|float) }}</td>
+      <td>{{ e.details or "" }}</td>
+      <td>{{ "Yes" if e.billable else "No" }}</td>
+      <td>
+        {% if e.invoice_number %}
+          <a href="/invoices/{{ e.invoice_id }}" class="text-secondary">{{ e.invoice_number }}</a>
+        {% else %}
+          <span class="text-tertiary">—</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if e.is_written_off %}
+          <span class="badge badge-draft">Written off</span>
+          <form action="/time/{{ e.id }}/undo-write-off" method="post" style="display:inline">
+            <button type="submit" class="btn-icon" title="Undo write-off">↩</button>
+          </form>
+        {% elif not e.is_invoiced %}
+        <button class="btn-icon" title="Edit" @click="editing = {{ e.id }}">✎</button>
+        <form action="/time/{{ e.id }}/write-off" method="post" style="display:inline">
+          <button type="submit" class="btn-icon" title="Write off">⊘</button>
+        </form>
+        <form action="/time/{{ e.id }}/delete" method="post" style="display:inline"
+              onsubmit="return confirm('Delete this entry?')">
+          <button type="submit" class="btn-icon" title="Delete">✕</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+
+    <!-- Edit row (inline form) -->
+    {% if not e.is_invoiced and not e.is_written_off %}
+    <tr x-show="editing === {{ e.id }}" x-cloak>
+      <form action="/time/{{ e.id }}" method="post">
+      <td>
+        <input type="date" name="entry_date" value="{{ e.entry_date }}" required
+               style="width:130px">
+      </td>
+      <td>
+        <select name="client_id" required>
+          {% for c in clients %}
+          <option value="{{ c.id }}" {{ "selected" if c.id == e.client_id else "" }}>
+            {{ c.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </td>
+      <td>
+        <input type="text" inputmode="decimal" name="hours" value="{{ e.hours }}"
+               required style="width:70px">
+      </td>
+      <td>
+        <input type="text" name="details" value="{{ e.details or '' }}" style="width:100%">
+      </td>
+      <td>
+        <input type="checkbox" name="billable" {{ "checked" if e.billable else "" }}>
+      </td>
+      <td></td>
+      <td>
+        <button type="submit" class="btn-icon" title="Save">✓</button>
+        <button type="button" class="btn-icon" title="Cancel" @click="editing = null">✕</button>
+      </td>
+      </form>
+    </tr>
+    {% endif %}
+
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="2"><strong>Total</strong></td>
+      <td class="text-right"><strong>{{ "%.2f"|format(ns.total) }}</strong></td>
+      <td colspan="4"></td>
+    </tr>
+  </tfoot>
+</table>
+
+<div class="mt-1">
+  <a href="/time/export.csv?{{ export_qs }}" class="btn btn-secondary" style="font-size:var(--sb-size-small)">Export CSV</a>
+</div>
+</div>
+{% endblock %}

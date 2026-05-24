@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-controls">
+  <h1>Clients</h1>
+  <div class="controls-row">
+    <label style="display:flex; align-items:center; gap:6px; font-size:var(--sb-size-small)">
+      <input type="checkbox" onchange="window.location.href='/clients' + (this.checked ? '?show_inactive=true' : '')"
+             {{ "checked" if show_inactive else "" }}>
+      Show inactive
+    </label>
+    <a href="/clients/new" class="btn btn-primary">New Client</a>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Prefix</th>
+      <th>Terms</th>
+      <th>Payment</th>
+      <th class="text-right">Rate</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in clients %}
+    <tr>
+      <td><a href="/clients/{{ c.id }}">{{ c.name }}</a></td>
+      <td class="text-secondary">{{ c.invoice_prefix }}</td>
+      <td>{{ c.default_terms }}</td>
+      <td>{{ c.payment_method or "—" }}</td>
+      <td class="text-right">{{ "$%.0f/hr"|format(c.hourly_rate|float) if c.hourly_rate else "—" }}</td>
+      <td>
+        {% if c.active %}
+          <span class="badge badge-paid">Active</span>
+        {% else %}
+          <span class="badge badge-draft">Inactive</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

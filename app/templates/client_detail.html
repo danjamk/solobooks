@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if client.id %}
+{# ── Existing client: read-only view with edit toggle ── #}
+<div x-data="{ editing: false }">
+
+<a href="/clients" class="text-secondary" style="font-size:var(--sb-size-small)">&larr; All Clients</a>
+<div class="dashboard-controls">
+  <h1>
+    {{ client.name }}
+    {% if not client.active %}<span class="badge badge-draft">Inactive</span>{% endif %}
+  </h1>
+  <div class="controls-row">
+    <button class="btn btn-secondary" x-show="!editing" @click="editing = true">Edit</button>
+    <button class="btn btn-secondary" x-show="editing" style="display:none" @click="editing = false">Cancel</button>
+  </div>
+</div>
+
+{# ── Summary metrics ── #}
+<div class="card-grid mb-2">
+  <div class="card">
+    <div class="card-label">Total Billed</div>
+    <div class="card-value">${{ metrics.total_billed|money }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total Paid</div>
+    <div class="card-value">${{ metrics.total_paid|money }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Outstanding</div>
+    <div class="card-value">${{ metrics.outstanding|money }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Invoices</div>
+    <div class="card-value">{{ metrics.invoice_count }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Hours Billed</div>
+    <div class="card-value">{{ "%.2f"|format(total_hours) }}</div>
+  </div>
+</div>
+
+{# ── Read-only view ── #}
+<div x-show="!editing" class="card mb-2">
+  <div class="form-grid">
+    <div class="form-field">
+      <span class="form-label">Invoice Prefix</span>
+      <span>{{ client.invoice_prefix }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Hourly Rate</span>
+      <span>{{ ("$" ~ "%.2f"|format(hourly_rate|float) ~ "/hr") if hourly_rate else "—" }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Default Terms</span>
+      <span>{{ client.default_terms or "—" }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Payment Method</span>
+      <span>{{ client.payment_method or "—" }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Cadence</span>
+      <span>{{ client.cadence or "—" }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">PDF Filename Prefix</span>
+      <span>{{ client.pdf_filename_prefix or "—" }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Status</span>
+      <span>{{ "Active" if client.active else "Inactive" }}</span>
+    </div>
+  </div>
+  <div class="form-grid mt-2">
+    <div class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Bill To Address</span>
+      <span style="white-space:pre-line">{{ client.bill_to_address or "—" }}</span>
+    </div>
+    <div class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Bill To Email(s)</span>
+      <span>{{ client.bill_to_emails or "—" }}</span>
+    </div>
+    <div class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Payment Instructions</span>
+      <span style="white-space:pre-line">{{ client.payment_instructions or "—" }}</span>
+    </div>
+  </div>
+</div>
+
+{# ── Edit form (hidden by default) ── #}
+<form x-show="editing" style="display:none"
+      action="/clients/{{ client.id }}" method="post" class="card mb-2">
+  <div class="form-grid">
+    <label class="form-field">
+      <span class="form-label">Name</span>
+      <input type="text" name="name" value="{{ client.name or '' }}" required>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Invoice Prefix</span>
+      <input type="text" name="invoice_prefix" value="{{ client.invoice_prefix or '' }}"
+             required placeholder="e.g. RP" maxlength="4" style="width:80px">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Hourly Rate ($)</span>
+      <input type="number" name="hourly_rate" value="{{ hourly_rate }}"
+             step="0.01" min="0" style="width:100px">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Default Terms</span>
+      <input type="text" name="default_terms" value="{{ client.default_terms or 'Net 30' }}">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Payment Method</span>
+      <input type="text" name="payment_method" value="{{ client.payment_method or '' }}"
+             placeholder="Check, ACH, Zelle...">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Cadence</span>
+      <input type="text" name="cadence" value="{{ client.cadence or '' }}"
+             placeholder="Biweekly, Monthly...">
+    </label>
+    <label class="form-field">
+      <span class="form-label">PDF Filename Prefix</span>
+      <input type="text" name="pdf_filename_prefix" value="{{ client.pdf_filename_prefix or '' }}"
+             placeholder="e.g. Invoice">
+    </label>
+  </div>
+  <div class="form-grid mt-2">
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Bill To Address</span>
+      <textarea name="bill_to_address" rows="3" placeholder="Company Name&#10;Street Address&#10;City, State ZIP">{{ client.bill_to_address or '' }}</textarea>
+    </label>
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Bill To Email(s)</span>
+      <input type="text" name="bill_to_emails" value="{{ client.bill_to_emails or '' }}"
+             placeholder="billing@example.com, admin@example.com">
+    </label>
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Payment Instructions (printed on invoice)</span>
+      <textarea name="payment_instructions" rows="2" placeholder="Net 30&#10;Direct Deposit ACH">{{ client.payment_instructions or '' }}</textarea>
+    </label>
+  </div>
+  <div class="mt-2">
+    <label class="form-field" style="flex-direction:row; align-items:center; gap:8px">
+      <input type="checkbox" name="active" {{ "checked" if client.active else "" }}>
+      <span>Active</span>
+    </label>
+  </div>
+  <div class="mt-2">
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <button type="button" class="btn btn-secondary" @click="editing = false">Cancel</button>
+  </div>
+</form>
+
+{# ── Invoices ── #}
+{% if invoices %}
+<h2>Invoices</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Invoice</th>
+      <th>Date</th>
+      <th class="text-right">Hours</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for inv in invoices %}
+    <tr>
+      <td><a href="/invoices/{{ inv.id }}">{{ inv.invoice_number }}</a></td>
+      <td class="text-secondary">{{ inv.invoice_date }}</td>
+      <td class="text-right">{{ "%.2f"|format(inv.hours) }}</td>
+      <td class="text-right">${{ inv.total|money }}</td>
+      <td>
+        {% if inv.status == "PAID" %}
+          <span class="badge badge-paid">Paid</span>
+        {% elif inv.status == "SUBMITTED" %}
+          <span class="badge badge-submitted">Submitted</span>
+        {% elif inv.status == "OVERDUE" %}
+          <span class="badge badge-overdue">Overdue</span>
+        {% else %}
+          <span class="badge badge-draft">Draft</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{# ── Uninvoiced time ── #}
+{% if unbilled %}
+<div class="dashboard-controls">
+  <h2>Uninvoiced Time</h2>
+  <div class="controls-row">
+    <form action="/clients/{{ client.id }}/write-off-unbilled" method="post"
+          onsubmit="return confirm('Write off all {{ unbilled|length }} unbilled entries for this client?')">
+      <button type="submit" class="btn btn-secondary" style="font-size:var(--sb-size-small)">Write Off All</button>
+    </form>
+  </div>
+</div>
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th class="text-right">Hours</th>
+      <th>Details</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for t in unbilled %}
+    <tr>
+      <td class="text-secondary">{{ t.entry_date }}</td>
+      <td class="text-right">{{ "%.2f"|format(t.hours) }}</td>
+      <td>{{ t.details or "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr style="font-weight:600">
+      <td>{{ unbilled|length }} entr{{ "ies" if unbilled|length != 1 else "y" }}</td>
+      <td class="text-right">{{ "%.2f"|format(unbilled|sum(attribute='hours')) }}</td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+{% endif %}
+
+{# ── Rate history ── #}
+{% if rate_history %}
+<div class="mt-3">
+  <h2>Rate History</h2>
+  <table style="max-width:400px">
+    <thead>
+      <tr>
+        <th>Effective From</th>
+        <th class="text-right">Rate</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rate_history %}
+      <tr>
+        <td>{{ r.effective_from }}</td>
+        <td class="text-right">${{ "%.2f"|format(r.hourly_rate|float) }}/hr</td>
+        <td>{% if loop.first %}<span class="badge badge-paid">Current</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+</div>
+
+{% else %}
+{# ── New client form ── #}
+<h1>New Client</h1>
+<form action="/clients" method="post">
+  <div class="form-grid">
+    <label class="form-field">
+      <span class="form-label">Name</span>
+      <input type="text" name="name" value="" required>
+    </label>
+    <label class="form-field">
+      <span class="form-label">Invoice Prefix</span>
+      <input type="text" name="invoice_prefix" value=""
+             required placeholder="e.g. RP" maxlength="4" style="width:80px">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Hourly Rate ($)</span>
+      <input type="number" name="hourly_rate" value=""
+             step="0.01" min="0" style="width:100px">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Default Terms</span>
+      <input type="text" name="default_terms" value="Net 30">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Payment Method</span>
+      <input type="text" name="payment_method" value=""
+             placeholder="Check, ACH, Zelle...">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Cadence</span>
+      <input type="text" name="cadence" value=""
+             placeholder="Biweekly, Monthly...">
+    </label>
+    <label class="form-field">
+      <span class="form-label">PDF Filename Prefix</span>
+      <input type="text" name="pdf_filename_prefix" value=""
+             placeholder="e.g. Invoice">
+    </label>
+  </div>
+  <div class="form-grid mt-2">
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Bill To Address</span>
+      <textarea name="bill_to_address" rows="3" placeholder="Company Name&#10;Street Address&#10;City, State ZIP"></textarea>
+    </label>
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Bill To Email(s)</span>
+      <input type="text" name="bill_to_emails" value=""
+             placeholder="billing@example.com, admin@example.com">
+    </label>
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Payment Instructions (printed on invoice)</span>
+      <textarea name="payment_instructions" rows="2" placeholder="Net 30&#10;Direct Deposit ACH"></textarea>
+    </label>
+  </div>
+  <div class="mt-2">
+    <button type="submit" class="btn btn-primary">Create Client</button>
+    <a href="/clients" class="btn btn-secondary">Cancel</a>
+  </div>
+</form>
+{% endif %}
+
+{% endblock %}

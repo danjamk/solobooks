@@ -1,0 +1,70 @@
+<div>
+  <div class="hero-cards">
+    <div class="hero-card">
+      <div class="hero-label">Salary</div>
+      <div class="hero-value">${{ "{:,.2f}".format(total_salary) }}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Distributions</div>
+      <div class="hero-value">${{ "{:,.2f}".format(total_distributions) }}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Estimated Taxes</div>
+      <div class="hero-value">${{ "{:,.2f}".format(total_est_taxes) }}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Health Insurance</div>
+      <div class="hero-value">${{ "{:,.2f}".format(total_sehi) }}</div>
+    </div>
+  </div>
+
+  {% if est_taxes %}
+  <h3>Estimated Tax Payments</h3>
+  <table class="data-table mb-2">
+    <thead><tr><th>Jurisdiction</th><th>Quarter</th><th class="text-right">Amount</th><th>Paid</th></tr></thead>
+    <tbody>
+      {% for t in est_taxes %}
+      <tr>
+        <td>{{ t.jurisdiction }}</td>
+        <td>{{ t.quarter }}</td>
+        <td class="text-right">${{ "{:,.2f}".format(t.amount|float) }}</td>
+        <td>{{ t.paid_date or "—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if sehi %}
+  <h3>Health Insurance Payments</h3>
+  <table class="data-table mb-2">
+    <thead><tr><th>Coverage Month</th><th class="text-right">Premium</th><th>Transfer Date</th></tr></thead>
+    <tbody>
+      {% for s in sehi %}
+      <tr>
+        <td>{{ s.coverage_month }}</td>
+        <td class="text-right">${{ "{:,.2f}".format(s.premium_amount|float) }}</td>
+        <td>{{ s.business_to_personal_transfer_date or "—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if payrolls %}
+  <h3>Payroll Runs</h3>
+  <table class="data-table">
+    <thead><tr><th>Pay Date</th><th>Period</th><th class="text-right">Gross</th><th class="text-right">Net</th></tr></thead>
+    <tbody>
+      {% for p in payrolls %}
+      <tr>
+        <td>{{ p.pay_date }}</td>
+        <td>{{ p.period_start }} – {{ p.period_end }}</td>
+        <td class="text-right">${{ "{:,.2f}".format(p.gross_wages|float) }}</td>
+        <td class="text-right">${{ "{:,.2f}".format(p.net_pay|float) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>

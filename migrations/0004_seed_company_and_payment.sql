@@ -1,0 +1,3 @@
+-- 0004_seed_company_and_payment.sql
+-- Originally seeded company data. Now a no-op; configure via the admin page.
+-- Kept as a placeholder so migration numbering stays consistent.

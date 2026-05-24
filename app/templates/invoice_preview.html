@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Preview Invoice — {{ client.name }}</h1>
+<p class="text-secondary mb-2">
+  Period: {{ period_start }} — {{ period_end }} · Rate: ${{ "%.2f"|format(hourly_rate) }}/hr
+</p>
+
+{% if entries %}
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Description</th>
+      <th class="text-right">Hours</th>
+      <th class="text-right">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set ns = namespace(total_hours=0, total_amount=0) %}
+    {% for e in entries %}
+    {% set hrs = e.hours|float %}
+    {% set amt = hrs * hourly_rate %}
+    {% set ns.total_hours = ns.total_hours + hrs %}
+    {% set ns.total_amount = ns.total_amount + amt %}
+    <tr>
+      <td>{{ e.entry_date }}</td>
+      <td>{{ e.details or "Consulting" }}</td>
+      <td class="text-right">{{ "%.2f"|format(hrs) }}</td>
+      <td class="text-right">${{ amt|money }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="2"><strong>Total</strong></td>
+      <td class="text-right"><strong>{{ "%.2f"|format(ns.total_hours) }}</strong></td>
+      <td class="text-right"><strong class="text-accent">${{ ns.total_amount|money }}</strong></td>
+    </tr>
+  </tfoot>
+</table>
+
+<form action="/invoices" method="post" class="mt-2">
+  <input type="hidden" name="client_id" value="{{ client.id }}">
+  <input type="hidden" name="period_start" value="{{ period_start }}">
+  <input type="hidden" name="period_end" value="{{ period_end }}">
+  <label class="form-field">
+    <span class="form-label">Notes (optional)</span>
+    <input type="text" name="notes" placeholder="Notes to client...">
+  </label>
+  <div class="mt-1">
+    <button type="submit" class="btn btn-primary">Create Invoice & Generate PDF</button>
+    <a href="/invoices" class="btn btn-secondary">Cancel</a>
+  </div>
+</form>
+
+{% else %}
+<div class="card mt-2">
+  <p class="text-secondary">No unbilled entries found for this period.</p>
+  <a href="/invoices" class="mt-1" style="display:inline-block">← Back to invoices</a>
+</div>
+{% endif %}
+{% endblock %}

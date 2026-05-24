@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div x-data="{ editing: {{ 'true' if not consultant.id else 'false' }} }">
+
+<a href="/admin" class="text-secondary" style="font-size:var(--sb-size-small)">&larr; Settings</a>
+<div class="dashboard-controls">
+  <h1>Consultant</h1>
+  {% if consultant.id %}
+  <div class="controls-row">
+    <button class="btn btn-secondary" x-show="!editing" @click="editing = true">Edit</button>
+    <button class="btn btn-secondary" x-show="editing" style="display:none" @click="editing = false">Cancel</button>
+  </div>
+  {% endif %}
+</div>
+
+{% if consultant.id %}
+
+{# -- Read-only view -- #}
+<div x-show="!editing" class="card mb-2">
+  <div class="form-grid">
+    <div class="form-field">
+      <span class="form-label">Name</span>
+      <span>{{ consultant.name }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Email</span>
+      <span>{{ consultant.email }}</span>
+    </div>
+    <div class="form-field">
+      <span class="form-label">Phone</span>
+      <span>{{ consultant.phone or "—" }}</span>
+    </div>
+  </div>
+  <div class="form-grid mt-2">
+    <div class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Address</span>
+      <span style="white-space:pre-line">{{ consultant.address or "—" }}</span>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+
+{# -- Edit / Create form -- #}
+<form x-show="editing" {% if consultant.id %}style="display:none"{% endif %}
+      action="/admin/consultant" method="post" class="card mb-2">
+  {% if consultant.id %}
+  <input type="hidden" name="consultant_id" value="{{ consultant.id }}">
+  {% endif %}
+  {% if not consultant.id %}
+  <p class="mb-2 text-secondary">Set up your consultant profile. This is used for time tracking and invoicing.</p>
+  {% endif %}
+  <div class="form-grid">
+    <label class="form-field">
+      <span class="form-label">Name</span>
+      <input type="text" name="name" value="{{ consultant.name or '' }}" required
+             placeholder="Jane Smith">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Email</span>
+      <input type="email" name="email" value="{{ consultant.email or '' }}" required
+             placeholder="jane@example.com">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Phone</span>
+      <input type="text" name="phone" value="{{ consultant.phone or '' }}">
+    </label>
+  </div>
+  <div class="form-grid mt-2">
+    <label class="form-field" style="grid-column: 1 / -1">
+      <span class="form-label">Address</span>
+      <textarea name="address" rows="3" placeholder="Street Address&#10;City, State ZIP">{{ consultant.address or '' }}</textarea>
+    </label>
+  </div>
+  <div class="mt-2">
+    <button type="submit" class="btn btn-primary">{{ "Save Changes" if consultant.id else "Create Consultant" }}</button>
+    {% if consultant.id %}
+    <button type="button" class="btn btn-secondary" @click="editing = false">Cancel</button>
+    {% endif %}
+  </div>
+</form>
+
+</div>
+
+{% endblock %}

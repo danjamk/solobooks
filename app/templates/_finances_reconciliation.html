@@ -1,0 +1,165 @@
+<div>
+  <form class="filter-bar mb-2"
+        hx-get="/finances/reconciliation"
+        hx-target="#finances-content" hx-swap="innerHTML"
+        hx-trigger="change">
+    <select name="month">
+      {% for m in range(1, 13) %}
+      <option value="{{ m }}" {% if m == month %}selected{% endif %}>
+        {{ ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m-1] }}
+      </option>
+      {% endfor %}
+    </select>
+    <input type="number" name="year" value="{{ year }}" min="2024" max="2030" style="width:5em">
+  </form>
+
+  {% set cf = report.cash_flow %}
+  {% set bt = report.bank_transactions %}
+
+  <section class="hero-cards mb-2">
+    <div class="hero-card">
+      <div class="hero-label">Credits (In)</div>
+      <div class="hero-value">${{ "{:,.2f}".format(cf.total_credits) }}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Debits (Out)</div>
+      <div class="hero-value">${{ "{:,.2f}".format(cf.total_debits|abs) }}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Net Change</div>
+      <div class="hero-value {% if cf.net_change < 0 %}text-danger{% endif %}">
+        ${{ "{:,.2f}".format(cf.net_change) }}
+      </div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Transactions</div>
+      <div class="hero-value">{{ bt.total_count }}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Categorized</div>
+      <div class="hero-value">{{ bt.categorized_count }} / {{ bt.total_count }}</div>
+    </div>
+  </section>
+
+  {% if report.payroll.summary %}
+  <section class="card mb-2">
+    <h3>Payroll</h3>
+    {% set ps = report.payroll.summary %}
+    <table class="data-table">
+      <tbody>
+        <tr><td>Runs this month</td><td>{{ ps.count }}</td></tr>
+        <tr><td>Total gross wages</td><td>${{ "{:,.2f}".format(ps.total_gross) }}</td></tr>
+        <tr><td>Total employer FICA</td><td>${{ "{:,.2f}".format(ps.total_employer_fica) }}</td></tr>
+        <tr><td>Total net pay</td><td>${{ "{:,.2f}".format(ps.total_net_pay) }}</td></tr>
+        <tr>
+          <td>Bank matching</td>
+          <td>
+            {% if ps.unmatched_count == 0 %}
+              <span class="badge badge-success">All matched</span>
+            {% else %}
+              <span class="badge badge-warning">{{ ps.unmatched_count }} unmatched</span>
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if bt.by_category %}
+  <section class="card mb-2">
+    <h3>By Category</h3>
+    <table class="data-table">
+      <thead><tr><th>Category</th><th>Count</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for cat, data in bt.by_category.items()|sort %}
+        <tr>
+          <td>{{ cat }}</td>
+          <td>{{ data.count }}</td>
+          <td>${{ "{:,.2f}".format(data.total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if report.distributions %}
+  <section class="card mb-2">
+    <h3>Distributions</h3>
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Amount</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for d in report.distributions %}
+        <tr>
+          <td>{{ d.distribution_date }}</td>
+          <td>${{ "{:,.2f}".format(d.amount|float) }}</td>
+          <td>{{ d.notes or "" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if report.sehi_payments %}
+  <section class="card mb-2">
+    <h3>Health Insurance (SEHI)</h3>
+    <table class="data-table">
+      <thead><tr><th>Coverage Month</th><th>Premium</th><th>Transfer Date</th><th>Provider Pay Date</th></tr></thead>
+      <tbody>
+        {% for p in report.sehi_payments %}
+        <tr>
+          <td>{{ p.coverage_month }}</td>
+          <td>${{ "{:,.2f}".format(p.premium_amount|float) }}</td>
+          <td>{{ p.business_to_personal_transfer_date or "—" }}</td>
+          <td>{{ p.provider_pay_date or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if report.estimated_tax_payments %}
+  <section class="card mb-2">
+    <h3>Estimated Tax Payments</h3>
+    <table class="data-table">
+      <thead><tr><th>Jurisdiction</th><th>Quarter</th><th>Amount</th><th>Paid Date</th></tr></thead>
+      <tbody>
+        {% for t in report.estimated_tax_payments %}
+        <tr>
+          <td>{{ t.jurisdiction }}</td>
+          <td>{{ t.quarter }}</td>
+          <td>${{ "{:,.2f}".format(t.amount|float) }}</td>
+          <td>{{ t.paid_date or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if report.uncategorized_transactions %}
+  <section class="card mb-2">
+    <h3>Uncategorized Transactions ({{ report.uncategorized_transactions|length }})</h3>
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Amount</th><th>Description</th><th>Type</th></tr></thead>
+      <tbody>
+        {% for t in report.uncategorized_transactions %}
+        <tr>
+          <td>{{ t.posted_date }}</td>
+          <td class="{% if t.amount|float < 0 %}text-danger{% endif %}">
+            ${{ "{:,.2f}".format(t.amount|float) }}
+          </td>
+          <td class="desc-truncate" title="{{ t.description }}">
+            {{ t.description[:80] }}{% if t.description|length > 80 %}...{% endif %}
+          </td>
+          <td>{{ t.bank_type or "" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>

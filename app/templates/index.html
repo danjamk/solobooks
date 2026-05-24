@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block content %}
+<div x-data="dashboard()" x-init="fetchStats()">
+  <div class="dashboard-controls">
+    <h1>Dashboard</h1>
+    <div class="controls-row">
+      <div class="period-toggle">
+        <template x-for="p in periods" :key="p.value">
+          <button class="toggle-btn"
+                  :class="{ active: period === p.value }"
+                  @click="period = p.value; fetchStats()"
+                  x-text="p.label"></button>
+        </template>
+      </div>
+      <div class="client-filter" @click.outside="open = false">
+        <button class="filter-btn" @click="open = !open">
+          <span x-text="selectedLabel()"></span>
+          <svg width="12" height="12" viewBox="0 0 12 12" style="margin-left:4px">
+            <path d="M3 5l3 3 3-3" stroke="currentColor" stroke-width="1.5" fill="none"/>
+          </svg>
+        </button>
+        <div class="dropdown" x-show="open" x-transition>
+          {% for c in clients %}
+          <label class="dropdown-item">
+            <input type="checkbox" value="{{ c.invoice_prefix }}"
+                   x-model="selectedClients"
+                   @change="fetchStats()">
+            {{ c.name }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dashboard-stats">
+    <div class="loading-placeholder">Loading...</div>
+  </div>
+
+  <!-- Chart lives outside the HTMX swap target — renders once -->
+  <div class="card mb-2" style="position:relative; height:300px">
+    <canvas id="revenue-chart"></canvas>
+  </div>
+
+  <div id="dashboard-lower"></div>
+</div>
+
+<script>
+function initChart() {
+  const isDark = document.documentElement.classList.contains('sb-dark')
+    || window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor = isDark ? 'rgba(201,189,169,0.15)' : 'rgba(42,31,18,0.08)';
+  const textColor = isDark ? '#A89C86' : '#7D6B52';
+  const palette = [
+    '#BA7517', '#854F0B', '#A58244', '#3B6D11',
+    '#D48A28', '#5C4A38', '#A32D2D', '#2A6B6B',
+  ];
+
+  fetch('/dashboard/chart-data')
+    .then(r => r.json())
+    .then(data => {
+      const ctx = document.getElementById('revenue-chart');
+      if (!ctx) return;
+
+      const monthLabels = data.months.map(m => m + '-01');
+      const datasets = data.revenue.map((ds, i) => ({
+        label: ds.label,
+        data: ds.data,
+        backgroundColor: palette[i % palette.length],
+        borderRadius: 3,
+        stack: 'revenue',
+        order: 2,
+        yAxisID: 'y',
+      }));
+
+      datasets.push({
+        label: 'Weekly Hours',
+        data: data.weeklyHours,
+        type: 'line',
+        borderColor: isDark ? '#E8E0D0' : '#1A1410',
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        pointRadius: 2,
+        pointHoverRadius: 4,
+        tension: 0.3,
+        order: 1,
+        yAxisID: 'y1',
+      });
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: { labels: monthLabels, datasets: datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: textColor, boxWidth: 12, padding: 16 } },
+            tooltip: {
+              callbacks: {
+                title: function(items) {
+                  const d = new Date(items[0].label || items[0].parsed.x);
+                  if (items[0].dataset.type === 'line') {
+                    return 'Week of ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                  }
+                  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                },
+                label: function(item) {
+                  if (item.dataset.yAxisID === 'y1') {
+                    const pt = item.dataset.data[item.dataIndex];
+                    const fmt = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    const range = pt.start === pt.end
+                      ? fmt(pt.start)
+                      : fmt(pt.start) + ' – ' + fmt(pt.end);
+                    return item.parsed.y + ' hrs  (' + range + ')';
+                  }
+                  return item.dataset.label + ': $' + item.parsed.y.toLocaleString();
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'time',
+              time: { unit: 'month', displayFormats: { month: 'MMM yy' } },
+              grid: { display: false },
+              ticks: { color: textColor },
+              stacked: true,
+            },
+            y: {
+              position: 'left',
+              title: { display: true, text: 'Revenue ($)', color: textColor },
+              grid: { color: gridColor },
+              ticks: { color: textColor, callback: v => '$' + v.toLocaleString() },
+              stacked: true,
+            },
+            y1: {
+              position: 'right',
+              title: { display: true, text: 'Weekly Hours', color: textColor },
+              grid: { drawOnChartArea: false },
+              ticks: { color: textColor },
+              min: 0,
+            }
+          }
+        }
+      });
+    });
+}
+initChart();
+
+function dashboard() {
+  const stored = localStorage.getItem('sb-dash-clients');
+  const storedPeriod = localStorage.getItem('sb-dash-period');
+  return {
+    period: storedPeriod || 'ytd',
+    periods: [
+      { value: 'ytd', label: 'YTD' },
+      { value: 'qtd', label: 'QTD' },
+      { value: 'mtd', label: 'MTD' },
+    ],
+    selectedClients: stored ? JSON.parse(stored) : [],
+    open: false,
+    selectedLabel() {
+      if (this.selectedClients.length === 0) return 'All clients';
+      if (this.selectedClients.length === {{ clients|length }}) return 'All clients';
+      return this.selectedClients.length + ' client' + (this.selectedClients.length > 1 ? 's' : '');
+    },
+    fetchStats() {
+      localStorage.setItem('sb-dash-clients', JSON.stringify(this.selectedClients));
+      localStorage.setItem('sb-dash-period', this.period);
+      const params = new URLSearchParams();
+      params.set('period', this.period);
+      this.selectedClients.forEach(c => params.append('clients', c));
+      htmx.ajax('GET', '/dashboard/stats?' + params.toString(), {
+        target: '#dashboard-stats',
+        swap: 'innerHTML'
+      });
+    }
+  };
+}
+</script>
+{% endblock %}
