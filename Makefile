@@ -57,7 +57,7 @@ help: ## Show available commands
 		awk 'BEGIN {FS = ":.*?## "}; {printf "    $(COLOR_CYAN)%-20s$(COLOR_RESET) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(COLOR_BOLD)  Data$(COLOR_RESET)"
-	@grep -E '^(migrate|provision|provision-sample|import|backup|restore):.*?## .*$$' $(MAKEFILE_LIST) | \
+	@grep -E '^(migrate|provision|provision-sample|seed-test-data|clean-test-data|import|backup|restore):.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "    $(COLOR_CYAN)%-20s$(COLOR_RESET) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(COLOR_BOLD)  Services$(COLOR_RESET)"
@@ -75,17 +75,14 @@ run: ## Run web UI (dev=8001, prod=8000)
 
 .PHONY: lint
 lint: ## Run linter
-	$(call require_dev,lint)
 	$(UV) run ruff check .
 
 .PHONY: format
 format: ## Format code
-	$(call require_dev,format)
 	$(UV) run ruff format .
 
 .PHONY: test
 test: ## Run all tests
-	$(call require_dev,test)
 	$(UV) run pytest
 
 # =============================================================================
@@ -104,9 +101,16 @@ provision: ## Migrate + interactive setup (company, consultant, client)
 provision-sample: ## Migrate + load sample data (no prompts)
 	$(UV) run python scripts/bootstrap.py --sample
 
+.PHONY: seed-test-data
+seed-test-data: ## Load test scenario data (Widgets Inc client)
+	$(UV) run python scripts/seed_test_data.py
+
+.PHONY: clean-test-data
+clean-test-data: ## Remove test scenario data
+	$(UV) run python scripts/clean_test_data.py
+
 .PHONY: import
 import: ## Import xlsx data (one-time)
-	$(call require_dev,import)
 	$(UV) run python scripts/import_sheets.py
 
 .PHONY: restore

@@ -12,6 +12,36 @@ Two interfaces to the same data:
 - **MCP server** (49 tools) exposing the same data to Claude Code /
   Claude Desktop for CRUD, analytics, and ad-hoc queries.
 
+## Quickstart
+
+```bash
+git clone https://github.com/danjamk/solobooks.git
+cd solobooks
+uv sync
+make provision            # runs migrations, walks you through setup
+make run                  # http://localhost:8000
+```
+
+That's it. `make provision` prompts for your company name, consultant
+info, and first client. Takes about 30 seconds.
+
+**Just want to kick the tires?** Use sample data instead:
+
+```bash
+make provision-sample     # loads demo data, no prompts
+make run
+```
+
+**Want to test all the features?** Load the full test scenario:
+
+```bash
+make seed-test-data       # creates test client with time, invoices, expenses
+make run                  # explore everything, then:
+make clean-test-data      # remove test data when done
+```
+
+See [docs/testing.md](docs/testing.md) for a walkthrough.
+
 ## Features
 
 - Time tracking with per-client rates and billing periods
@@ -25,54 +55,24 @@ Two interfaces to the same data:
 - Dark mode, client filtering, period selection
 - Full MCP server for AI-assisted bookkeeping
 
-## Quickstart
-
-```bash
-# Clone and install
-git clone https://github.com/youruser/solobooks.git
-cd solobooks
-uv sync
-
-# Configure
-cp .env.example .env          # defaults to dev mode on port 8001
-
-# Option A: Interactive setup (walks you through company/consultant/client)
-make provision
-
-# Option B: Sample data (no prompts — good for trying it out)
-make provision-sample
-
-# Option C: Just migrations (configure via the web UI Settings page)
-make migrate
-
-# Start the web UI
-make run                       # http://localhost:8001
-```
-
-The interactive setup (`make provision`) will prompt for your company name,
-consultant info, and first client. You can also skip it and configure
-everything via **Settings** in the web UI.
-
 ## Configuration
 
-All configuration is via environment variables (or `.env` file).
-See `.env.example` for the full list:
+Copy `.env.example` to `.env` to override defaults. Most users don't
+need a `.env` file at all — the defaults work out of the box.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SB_ENV` | `prod` | Environment (`dev` or `prod`) |
 | `SB_DB_PATH` | `./data/billing.db` | SQLite database path |
-| `SB_EXPORTS_DIR` | `./exports` | CSV export directory |
 | `SB_PDFS_DIR` | `./pdfs` | Generated PDF directory |
-| `SB_WEB_PORT` | `8000` (prod) / `8001` (dev) | Web UI port |
+| `SB_WEB_PORT` | `8000` | Web UI port |
 | `SB_BACKUP_DIR` | `./backups` | Backup directory |
+| `SB_ENV` | `prod` | Set to `dev` for dev/prod workflow (see below) |
 
 ## MCP Server
 
-The MCP server exposes 49 tools across 12 categories. Register it with
-Claude Code or Claude Desktop:
+Register solobooks as an MCP server so Claude can manage your books:
 
-### Claude Code
+**Claude Code:**
 
 ```bash
 claude mcp add solobooks -s project -- \
@@ -80,9 +80,7 @@ claude mcp add solobooks -s project -- \
   python -m app.mcp_server
 ```
 
-### Claude Desktop
-
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+**Claude Desktop** — add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -113,6 +111,28 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 | Banking | import bank transactions (Chase CSV), list, categorize, create expense from transaction, get unreconciled |
 | Reconciliation | monthly reconciliation report |
 
+## Customization
+
+See [docs/branding.md](docs/branding.md) for how to customize colors,
+fonts, invoice templates, and the app name for your business.
+
+## Make Commands
+
+```bash
+make run               # Start web UI (port 8000)
+make provision         # Interactive setup (migrate + company/consultant/client)
+make provision-sample  # Load sample data (no prompts)
+make migrate           # Apply database migrations only
+make test              # Run test suite
+make lint              # Run ruff linter
+make format            # Auto-format with ruff
+make backup            # Timestamped DB backup
+make restore           # Restore DB from a backup (interactive)
+make health            # Check service, web UI, and DB health
+make seed-test-data    # Load test scenario data
+make clean-test-data   # Remove test scenario data
+```
+
 ## Project Layout
 
 ```
@@ -122,44 +142,52 @@ app/services/     - Business logic (invoicing, time, clients, expenses,
                     reconciliation)
 app/static/       - CSS
 app/templates/    - Jinja2 templates
-migrations/       - Sequenced .sql files, idempotent, run by scripts/migrate.py
-scripts/          - migrate.py, import_sheets.py
+migrations/       - Sequenced .sql files, idempotent
+scripts/          - bootstrap, migrate, test data, import
 tests/            - pytest (unit, integration, smoke)
+docs/             - Branding guide, testing guide
 data/             - billing.db (gitignored)
 backups/          - Timestamped DB backups (gitignored)
 pdfs/             - Generated invoice PDFs (gitignored)
 ```
 
-## Development
+## Dev/Prod Workflow (Optional)
+
+If you want separate dev and prod instances (e.g., to test migrations
+before applying them to real data), create two clones:
 
 ```bash
-make run           # Start web UI with hot reload
-make test          # Run test suite
-make lint          # Run ruff linter
-make format        # Auto-format with ruff
-make migrate       # Apply database migrations
-make backup        # Timestamped DB backup
-make health        # Check service, web UI, and DB health
+# Dev instance
+cd ~/projects/solobooks
+echo "SB_ENV=dev" > .env          # port 8001, shows DEV banner
+
+# Prod instance
+cd ~/projects/solobooks-prod      # separate clone
+# no .env needed — defaults to prod (port 8000)
+```
+
+Deploy workflow: develop and test in dev, then in prod:
+
+```bash
+cd ~/projects/solobooks-prod
+git pull
+make deploy              # stops service, backup, migrate, restart
+```
+
+Install as a persistent macOS service:
+
+```bash
+make service-install     # launchd service, starts on boot
+make service-status      # check status
+make service-uninstall   # stop and remove
 ```
 
 ## Migrations
 
 - Each migration is a `NNNN_description.sql` file under `migrations/`.
-- Every statement must be idempotent: `CREATE TABLE IF NOT EXISTS`,
-  `CREATE INDEX IF NOT EXISTS`.
+- Every statement must be idempotent (`CREATE TABLE IF NOT EXISTS`).
 - Never edit an applied migration. Add a new one.
-- `schema_migration` table tracks which versions have been applied.
-
-## Persistent Service (macOS)
-
-For production use, install as a launchd service:
-
-```bash
-make service-install     # Install and start
-make service-status      # Check status
-make service-uninstall   # Stop and remove
-make deploy              # Full deploy: stop, backup, migrate, restart
-```
+- `schema_migration` table tracks applied versions.
 
 ## Contributing
 

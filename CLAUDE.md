@@ -1,5 +1,7 @@
 # solobooks
 
+@../claude-shared/CLAUDE.md
+
 ## Project context
 
 Local-first billing + bookkeeping app for solo consultants (S-Corps,
@@ -28,7 +30,7 @@ full picture.
 
 ## Running / dev
 
-- `make run` to start the web UI (port from env: dev=8001, prod=8000).
+- `make run` to start the web UI (port 8000, or 8001 in dev mode).
 - `uv run python -m app.mcp_server` to run the MCP server on stdio.
 - `make test` or `uv run pytest` for tests.
 - `make lint` and `make format` before commits.
