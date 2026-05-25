@@ -1,11 +1,12 @@
-"""Remove test data seeded by seed_test_data.py.
+"""Remove all demo data seeded by seed_test_data.py.
 
-Removes the "Widgets Inc" test client and all associated data
-(time entries, invoices, expenses). Also removes test payroll,
-distribution, health insurance, and bank transaction records
-created by the seed script.
+Finds every record tagged with '[demo]' (in notes fields) or 'demo'
+(in import_file) and deletes it. Also removes demo clients and all
+their linked data (time entries, invoices, invoice lines, expenses,
+rates, projects).
 
-Does NOT touch your real company/consultant/client data.
+Does NOT touch company or consultant rows — those may have been
+created by the user before seeding.
 
 Usage:
     uv run python scripts/clean_test_data.py
@@ -21,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings  # noqa: E402
 
-TEST_CLIENT_PREFIX = "WI"
+DEMO_TAG = "[demo]"
+DEMO_IMPORT = "demo"
 
 
 def clean(db_path: str) -> None:
@@ -29,58 +31,84 @@ def clean(db_path: str) -> None:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = OFF")
 
-    client = conn.execute(
-        "SELECT id FROM client WHERE invoice_prefix = ?", (TEST_CLIENT_PREFIX,)
-    ).fetchone()
+    total_deleted = 0
 
-    if not client:
-        print("  No test data found (no client with prefix 'WI').")
-        conn.close()
-        return
-
-    client_id = client["id"]
-
-    # Invoice lines for this client's invoices
-    conn.execute(
-        "DELETE FROM invoice_line WHERE invoice_id IN (SELECT id FROM invoice WHERE client_id = ?)",
-        (client_id,),
-    )
-
-    # Time entries, invoices, expenses, rates, projects
-    for table in ["time_entry", "invoice", "expense", "rate", "project"]:
-        cur = conn.execute(f"DELETE FROM {table} WHERE client_id = ?", (client_id,))
-        if cur.rowcount:
-            print(f"  Deleted {cur.rowcount} {table} rows")
-
-    # Client itself
-    conn.execute("DELETE FROM client WHERE id = ?", (client_id,))
-    print(f"  Deleted test client (id={client_id})")
-
-    # Test bank transactions (seeded with import_file='test-seed')
-    cur = conn.execute("DELETE FROM bank_transaction WHERE import_file = 'test-seed'")
+    # --- Bank transactions (tagged by import_file) ---
+    cur = conn.execute("DELETE FROM bank_transaction WHERE import_file = ?", (DEMO_IMPORT,))
     if cur.rowcount:
         print(f"  Deleted {cur.rowcount} bank transactions")
+        total_deleted += cur.rowcount
 
-    # Test payroll runs, distributions, health insurance
-    # Only delete if they look like test data (created same day or recent)
-    # Use a conservative approach: delete records that match the test seed amounts
-    cur = conn.execute(
-        "DELETE FROM payroll_run WHERE gross_wages = '8000.00' AND net_pay = '5593.00'"
-    )
-    if cur.rowcount:
-        print(f"  Deleted {cur.rowcount} payroll runs")
+    # --- Tagged records in standalone tables ---
+    for table in [
+        "payroll_run",
+        "distribution",
+        "health_insurance_payment",
+        "estimated_tax_payment",
+    ]:
+        cur = conn.execute(f"DELETE FROM {table} WHERE notes LIKE ?", (f"%{DEMO_TAG}%",))
+        if cur.rowcount:
+            print(f"  Deleted {cur.rowcount} {table} rows")
+            total_deleted += cur.rowcount
 
-    cur = conn.execute("DELETE FROM distribution WHERE amount = '3000.00'")
+    # --- Expenses (tagged by notes) ---
+    cur = conn.execute("DELETE FROM expense WHERE notes LIKE ?", (f"%{DEMO_TAG}%",))
     if cur.rowcount:
-        print(f"  Deleted {cur.rowcount} distributions")
+        print(f"  Deleted {cur.rowcount} expense rows")
+        total_deleted += cur.rowcount
 
-    cur = conn.execute("DELETE FROM health_insurance_payment WHERE premium_amount = '850.00'")
-    if cur.rowcount:
-        print(f"  Deleted {cur.rowcount} health insurance payments")
+    # --- Demo clients and all linked data ---
+    demo_clients = conn.execute(
+        "SELECT id, name FROM client WHERE name LIKE ?", (f"%{DEMO_TAG}%",)
+    ).fetchall()
+
+    for client in demo_clients:
+        cid = client["id"]
+
+        # Invoice lines for this client's invoices
+        cur = conn.execute(
+            "DELETE FROM invoice_line WHERE invoice_id IN "
+            "(SELECT id FROM invoice WHERE client_id = ?)",
+            (cid,),
+        )
+        if cur.rowcount:
+            total_deleted += cur.rowcount
+
+        # Client-linked tables
+        for table in ["time_entry", "invoice", "rate", "project"]:
+            cur = conn.execute(f"DELETE FROM {table} WHERE client_id = ?", (cid,))
+            if cur.rowcount:
+                print(f"  Deleted {cur.rowcount} {table} rows for {client['name']}")
+                total_deleted += cur.rowcount
+
+        conn.execute("DELETE FROM client WHERE id = ?", (cid,))
+        print(f"  Deleted client: {client['name']}")
+        total_deleted += 1
+
+    # --- Catch any remaining tagged invoices (notes_to_client) ---
+    orphan_invoices = conn.execute(
+        "SELECT id FROM invoice WHERE notes_to_client LIKE ?", (f"%{DEMO_TAG}%",)
+    ).fetchall()
+    if orphan_invoices:
+        ids = [r["id"] for r in orphan_invoices]
+        ph = ",".join("?" * len(ids))
+        conn.execute(f"DELETE FROM invoice_line WHERE invoice_id IN ({ph})", ids)
+        conn.execute(
+            f"UPDATE time_entry SET invoice_id = NULL WHERE invoice_id IN ({ph})",
+            ids,
+        )
+        cur = conn.execute(f"DELETE FROM invoice WHERE id IN ({ph})", ids)
+        if cur.rowcount:
+            print(f"  Deleted {cur.rowcount} orphan demo invoices")
+            total_deleted += cur.rowcount
 
     conn.commit()
     conn.close()
-    print("\n  Test data removed.\n")
+
+    if total_deleted:
+        print(f"\n  Removed {total_deleted} demo records.\n")
+    else:
+        print("  No demo data found.\n")
 
 
 def main() -> None:
@@ -89,7 +117,7 @@ def main() -> None:
         print(f"Database not found at {db_path}")
         sys.exit(1)
 
-    print(f"\nCleaning test data from {db_path}...\n")
+    print(f"\nCleaning demo data from {db_path}...\n")
     clean(db_path)
 
 

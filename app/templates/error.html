@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="error-page">
+  <div class="error-code">{{ status_code }}</div>
+  <h1 class="error-headline">{{ headline }}</h1>
+  {% if detail %}
+  <p class="error-detail">{{ detail }}</p>
+  {% endif %}
+  <a href="/" class="btn btn-primary mt-3">Back to Dashboard</a>
+</div>
+
+{% endblock %}
