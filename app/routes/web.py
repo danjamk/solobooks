@@ -1022,7 +1022,15 @@ def invoice_create(
             date.fromisoformat(period_end),
             notes=notes or None,
         )
-        render_pdf(conn, result["id"])
+        try:
+            render_pdf(conn, result["id"])
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception(
+                "PDF rendering failed for invoice %s — invoice was created successfully",
+                result["id"],
+            )
     finally:
         conn.close()
 

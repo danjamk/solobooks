@@ -5,29 +5,29 @@
 /* ------------------------------------------------------------------ */
 
 :root {
-  /* Colors — neutral professional palette */
-  --sb-bg: #fafafa;
+  /* Colors — modern violet/indigo */
+  --sb-bg: #f8f9fc;
   --sb-surface: #ffffff;
-  --sb-border: #e2e8f0;
-  --sb-row-alt: #f8fafc;
+  --sb-border: #e4e7ee;
+  --sb-row-alt: #f4f5f9;
 
-  --sb-text-primary: #1e293b;
-  --sb-text-secondary: #475569;
-  --sb-text-tertiary: #94a3b8;
+  --sb-text-primary: #111827;
+  --sb-text-secondary: #4b5563;
+  --sb-text-tertiary: #9ca3af;
 
-  --sb-accent: #2563eb;
-  --sb-accent-hover: #1d4ed8;
-  --sb-accent-subtle: #93c5fd;
+  --sb-accent: #6d5acd;
+  --sb-accent-hover: #5b47b5;
+  --sb-accent-subtle: #ded8f3;
 
-  --sb-success: #16a34a;
+  --sb-success: #059669;
   --sb-warning: #d97706;
   --sb-danger: #dc2626;
-  --sb-neutral: #64748b;
+  --sb-neutral: #6b7280;
 
   --sb-status-overdue: #dc2626;
 
   /* Typography */
-  --sb-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, sans-serif;
+  --sb-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sb-size-body: 14px;
   --sb-size-small: 12px;
   --sb-size-h1: 1.75rem;
@@ -40,20 +40,25 @@
 
 /* Dark mode */
 .sb-dark {
-  --sb-bg: #0f172a;
-  --sb-surface: #1e293b;
-  --sb-border: #334155;
-  --sb-row-alt: #1e293b;
+  --sb-bg: #0c0e16;
+  --sb-surface: #141625;
+  --sb-border: #252847;
+  --sb-row-alt: #1a1d36;
 
-  --sb-text-primary: #f1f5f9;
-  --sb-text-secondary: #94a3b8;
-  --sb-text-tertiary: #64748b;
+  --sb-text-primary: #f0f0f6;
+  --sb-text-secondary: #9799b0;
+  --sb-text-tertiary: #5e6085;
 
-  --sb-accent: #3b82f6;
-  --sb-accent-hover: #60a5fa;
-  --sb-accent-subtle: #1e3a5f;
+  --sb-accent: #7c6de6;
+  --sb-accent-hover: #9b8ff0;
+  --sb-accent-subtle: #2d2b5e;
 
-  --sb-status-overdue: #ef4444;
+  --sb-success: #34d399;
+  --sb-warning: #fbbf24;
+  --sb-danger: #f87171;
+  --sb-neutral: #7c7f96;
+
+  --sb-status-overdue: #f87171;
 }
 
 /* ------------------------------------------------------------------ */
@@ -78,7 +83,7 @@ a:hover { color: var(--sb-accent-hover); }
 /* ------------------------------------------------------------------ */
 
 .env-banner {
-  background: var(--sb-warning);
+  background: var(--sb-accent);
   color: white;
   text-align: center;
   padding: 4px 12px;
@@ -104,9 +109,9 @@ a:hover { color: var(--sb-accent-hover); }
 .site-logo {
   font-family: var(--sb-font-sans);
   font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--sb-text-primary);
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--sb-accent);
+  letter-spacing: -0.03em;
 }
 
 .header-right {
@@ -655,4 +660,42 @@ tr form select {
 
 .text-negative {
   color: var(--sb-status-overdue);
+}
+
+/* ------------------------------------------------------------------ */
+/* Error page                                                         */
+/* ------------------------------------------------------------------ */
+
+.error-page {
+  text-align: center;
+  padding: 80px 24px;
+}
+
+.error-code {
+  font-size: 5rem;
+  font-weight: 700;
+  color: var(--sb-text-tertiary);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.error-headline {
+  font-size: var(--sb-size-h1);
+  margin-bottom: 12px;
+}
+
+.error-detail {
+  color: var(--sb-text-secondary);
+  max-width: 480px;
+  margin: 0 auto;
+  font-size: var(--sb-size-body);
+  font-family: monospace;
+  background: var(--sb-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
 }

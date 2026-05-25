@@ -49,11 +49,11 @@
 function initChart() {
   const isDark = document.documentElement.classList.contains('sb-dark')
     || window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const gridColor = isDark ? 'rgba(201,189,169,0.15)' : 'rgba(42,31,18,0.08)';
-  const textColor = isDark ? '#A89C86' : '#7D6B52';
+  const gridColor = isDark ? 'rgba(151,153,176,0.12)' : 'rgba(17,24,39,0.06)';
+  const textColor = isDark ? '#9799b0' : '#6b7280';
   const palette = [
-    '#BA7517', '#854F0B', '#A58244', '#3B6D11',
-    '#D48A28', '#5C4A38', '#A32D2D', '#2A6B6B',
+    '#6d5acd', '#10b981', '#f59e0b', '#3b82f6',
+    '#ec4899', '#8b5cf6', '#14b8a6', '#f97316',
   ];
 
   fetch('/dashboard/chart-data')
@@ -77,7 +77,7 @@ function initChart() {
         label: 'Weekly Hours',
         data: data.weeklyHours,
         type: 'line',
-        borderColor: isDark ? '#E8E0D0' : '#1A1410',
+        borderColor: '#f59e0b',
         backgroundColor: 'transparent',
         borderWidth: 2,
         pointRadius: 2,

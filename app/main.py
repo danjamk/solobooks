@@ -5,7 +5,9 @@ Run: uv run uvicorn app.main:app --reload
 
 from __future__ import annotations
 
+import logging
 import sqlite3
+import traceback
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -13,9 +15,12 @@ from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import settings
 from .routes.web import router as web_router
+
+logger = logging.getLogger(__name__)
 
 APP_DIR = Path(__file__).resolve().parent
 
@@ -90,6 +95,55 @@ def _client_filter(prefixes: list[str], conn: sqlite3.Connection):
 
 
 app.include_router(web_router)
+
+_ERROR_HEADLINES = {
+    400: "Bad request",
+    403: "Forbidden",
+    404: "Page not found",
+    405: "Method not allowed",
+    422: "Invalid input",
+    500: "Something went wrong",
+}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    headline = _ERROR_HEADLINES.get(exc.status_code, "Error")
+    return templates.TemplateResponse(
+        name="error.html",
+        request=request,
+        status_code=exc.status_code,
+        context={
+            "title": f"{exc.status_code} — {headline}",
+            "status_code": exc.status_code,
+            "headline": headline,
+            "detail": str(exc.detail) if exc.detail and exc.detail != headline else None,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.error(
+        "Unhandled exception on %s %s:\n%s",
+        request.method,
+        request.url,
+        traceback.format_exc(),
+    )
+    detail = None
+    if settings.is_dev:
+        detail = f"{type(exc).__name__}: {exc}"
+    return templates.TemplateResponse(
+        name="error.html",
+        request=request,
+        status_code=500,
+        context={
+            "title": "500 — Something went wrong",
+            "status_code": 500,
+            "headline": "Something went wrong",
+            "detail": detail,
+        },
+    )
 
 
 @app.get("/health")
